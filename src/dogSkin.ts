@@ -23,7 +23,11 @@ export const dogSkin: CatSkinConfig = {
   earOuterColor: '#2a2623',
   earInnerColor: '#3a322d',
   earShape: 'floppy',
-  earScale: 1.02,
+  earScale: 1.32,
+  earSpacing: 1.12,
+  // 3D 轮廓参数（2D 走 PNG 不吃这些）：圆脑袋 + 外扩垂耳，避免头身融合成海豹
+  headWidth: 1.15,
+  bodyChubbiness: 1.0,
 
   // 黑色圆鼻
   noseColor: '#1a1410',

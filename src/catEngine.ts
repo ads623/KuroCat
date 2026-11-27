@@ -6209,28 +6209,43 @@ export class KuroCatEngine {
     paint(this.rightPaw, true);
   }
 
-  // Reaching/typing front leg, drawn OVER the body so the whole extended leg stays visible.
+  // Reaching/typing front leg: procedural chubby arm (no rectangular PNG), shoulder melts into
+  // the dark torso and the brown forearm stretches to the paw.
   private drawLumoActivePaw(ctx: CanvasRenderingContext2D, paw: PawState, breath: number): void {
     // During a stretch the dedicated stretch sprite carries the front legs; skip the procedural ones.
     if (this.stretchAmount > 0.05) return;
     const activeWeight = Math.max(0, 1 - paw.idleWeight - paw.curlWeight);
     if (activeWeight <= 0.05 || paw.mode === 'peek') return;
-    const sp = this.ensureLumoSprites();
-    const img = sp.paw;
-    if (!img.complete || img.naturalWidth <= 0) return;
-    const natAspect = img.naturalWidth / img.naturalHeight;
+    const skin = this.customSkin;
+    if (!skin || skin.id !== 'lumodog') return;
     const sh = this.getLiveShoulder(paw, breath);
-    const dx = paw.pos.x - sh.x;
-    const dy = paw.pos.y - sh.y;
-    const dist = Math.max(1, Math.hypot(dx, dy));
-    const ang = Math.atan2(dy, dx);
-    const PH = dist;
-    const PW = PH * natAspect;
+    const mouseClickDrop =
+      paw.mode === 'mouse'
+        ? Math.max(this.mouseLeftPress, this.mouseRightPress, this.mouseMiddlePress) * 1.8
+        : 0;
+    const px = paw.pos.x;
+    const py = paw.pos.y + mouseClickDrop;
     ctx.save();
     ctx.globalAlpha = Math.min(1, activeWeight * 1.2);
-    ctx.translate(sh.x, sh.y);
-    ctx.rotate(ang - Math.PI / 2);
-    ctx.drawImage(img, -PW / 2, 0, PW, PH);
+    // Motion smears (soft trail, never a ghost stick)
+    for (const sm of paw.smears) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sm.alpha * activeWeight * 0.58);
+      this.drawCustomPlumpArm(ctx, skin, paw.side, sm.sx, sm.sy, sm.px, sm.py, 0, false, true);
+      ctx.restore();
+    }
+    this.drawCustomPlumpArm(
+      ctx,
+      skin,
+      paw.side,
+      sh.x,
+      sh.y,
+      px,
+      py,
+      paw.impactSquash,
+      paw.mode !== 'mouse',
+      false,
+    );
     ctx.restore();
   }
 

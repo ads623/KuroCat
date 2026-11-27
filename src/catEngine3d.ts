@@ -1919,6 +1919,9 @@ export class KuroCatEngine3D {
     const isFox = contour.faceShape === 'fox';
     const isWide = contour.faceShape === 'wide';
     const isOval = contour.faceShape === 'oval';
+    // Lumo 狗：颈部收窄，让圆脑袋与身体形成明确分界（避免一整颗光滑胶囊）
+    const isLumo = skin.id === 'lumodog';
+    const neckTuck = isLumo ? 0.78 : 1.0;
 
     const ctrlPts: Array<[number, number]> = [
       [0.0, 0.0],
@@ -1928,8 +1931,8 @@ export class KuroCatEngine3D {
       [0.80 * chubby, 0.43],
       [0.76 * chubby, 0.67],
       [0.68 * chubby, 0.91],
-      [0.60 * mix(chubby, hw, 0.25), 1.12],
-      [0.57 * mix(chubby, hw, 0.55) * (1 + jawSq * 0.06 - (isFox ? 0.08 : 0)), 1.32],
+      [0.60 * mix(chubby, hw, 0.25) * neckTuck, 1.12],
+      [0.57 * mix(chubby, hw, 0.55) * (1 + jawSq * 0.06 - (isFox ? 0.08 : 0)) * neckTuck, 1.32],
       [0.65 * hw * (isFox ? 0.90 : isWide ? 1.04 : 1.0) * (1 + jawSq * 0.05), 1.50],
       [0.61 * hw * (1 + jawSq * 0.08) * (isOval ? 0.96 : 1.0), 1.69],
       [0.52 * hw * (1 + jawSq * 0.18) * (isOval ? 0.95 : 1.0), 1.87],
@@ -1991,7 +1994,7 @@ export class KuroCatEngine3D {
           : contour.earShape === 'folded'
             ? 0.06
             : contour.earShape === 'floppy'
-              ? 0.145
+              ? 0.2
               : 0)) *
       contour.earSpacing;
     this.earMountY =
@@ -2017,7 +2020,7 @@ export class KuroCatEngine3D {
             : contour.earShape === 'folded'
               ? 0.44
               : contour.earShape === 'floppy'
-                ? 0.16
+                ? -0.1
                 : 0.06) + contour.earTilt;
     this.earBaseScale = contour.earScale;
     for (const e of this.ears) {
