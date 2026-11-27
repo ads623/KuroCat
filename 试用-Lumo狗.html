@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lumo狗 · 试用预览</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #f4f1ea; overflow: hidden; }
+      #stage { display: block; width: 100vw; height: 100vh; }
+      #tip {
+        position: fixed; left: 12px; top: 10px; z-index: 10;
+        font: 13px/1.5 "Microsoft YaHei", sans-serif; color: #6b6258;
+        background: rgba(255,255,255,.75); padding: 6px 10px; border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="tip">Lumo狗试用 · 自然运行，会随机眨眼 / 打哈欠 / 伸懒腰 / 打盹 / 睡觉</div>
+    <canvas id="stage"></canvas>
+    <script type="module">
+      const canvas = document.getElementById('stage');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      function fit() {
+        canvas.width = Math.round(window.innerWidth * dpr);
+        canvas.height = Math.round(window.innerHeight * dpr);
+      }
+      fit();
+      window.addEventListener('resize', fit);
+
+      const { KuroCatEngine } = await import('/src/catEngine.ts');
+      const { dogSkin } = await import('/src/dogSkin.ts');
+
+      const engine = new KuroCatEngine(canvas);
+      engine.setCatAppearance('lumodog', dogSkin);
+      engine.start();
+    </script>
+  </body>
+</html>
