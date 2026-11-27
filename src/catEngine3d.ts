@@ -646,6 +646,12 @@ export class KuroCatEngine3D {
   private readonly hindPaws: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number }> = [];
   private readonly tailHitMeshes: THREE.Object3D[] = [];
 
+  // 布丁（lumodog）专属：头顶呆毛、下巴灰白胡须、黑色小卷尾毛球
+  private isLumoDog = false;
+  private readonly lumoCowlick = new THREE.Group();
+  private readonly lumoGoatee = new THREE.Group();
+  private lumoTailBall!: THREE.Mesh;
+
   // Head mount tracks exact head pivot inside the continuous one-piece body mesh
   private readonly headMount = new THREE.Group();
   private readonly headsetGroup = new THREE.Group();
@@ -794,6 +800,24 @@ export class KuroCatEngine3D {
     new THREE.Vector3(0.62, 0.10, 0.36),
     new THREE.Vector3(0.46, 0.10, 0.42),
     new THREE.Vector3(0.32, 0.10, 0.42),
+  ];
+
+  // 布丁：黑色短卷尾，从臀部上翘、末端向内卷
+  private readonly lumoTailRestPts = [
+    new THREE.Vector3(0.48, 0.20, -0.10),
+    new THREE.Vector3(0.58, 0.38, -0.08),
+    new THREE.Vector3(0.64, 0.56, -0.04),
+    new THREE.Vector3(0.60, 0.72, 0.02),
+    new THREE.Vector3(0.48, 0.80, 0.06),
+    new THREE.Vector3(0.36, 0.76, 0.08),
+  ];
+  private readonly lumoTailSleepPts = [
+    new THREE.Vector3(0.46, 0.12, -0.10),
+    new THREE.Vector3(0.56, 0.10, 0.05),
+    new THREE.Vector3(0.54, 0.10, 0.20),
+    new THREE.Vector3(0.44, 0.10, 0.30),
+    new THREE.Vector3(0.30, 0.10, 0.32),
+    new THREE.Vector3(0.18, 0.10, 0.28),
   ];
 
   private readonly angerSprite: THREE.Sprite;
@@ -1321,6 +1345,9 @@ export class KuroCatEngine3D {
     });
     this.tailHitMeshes.push(this.tailLimb.fill.mesh, ...this.tailLimb.caps);
 
+    // 9b) 布丁专属：头顶呆毛 + 下巴灰白胡须 + 黑色小卷尾毛球
+    this.buildLumoExtras();
+
     // 10) Sleek Unified KuroCat Arms + Soft Sculpted Plush Paws (tuck neatly onto front belly when idle!)
     const singleToeGeo = new THREE.PlaneGeometry(0.024, 0.28);
     singleToeGeo.rotateX(-Math.PI / 2);
@@ -1391,6 +1418,53 @@ export class KuroCatEngine3D {
     this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
     this.applyChromaKeyState();
     this.resize();
+  }
+
+  /** 构建布丁专属几何：头顶呆毛、下巴灰白胡须、黑色小卷尾毛球（仅 lumodog 显示）。 */
+  private buildLumoExtras(): void {
+    const darkMat = new THREE.MeshBasicMaterial({ color: '#3b3734', depthTest: true });
+    const lightMat = new THREE.MeshBasicMaterial({ color: '#d2cbc0', depthTest: true });
+
+    // 1) 头顶呆毛：3 根细长上翘的毛，中间最高
+    const cowBaseY = 0.36;
+    const cowBaseZ = 0.02;
+    const cowCfg = [
+      { x: 0, h: 0.28, r: 0.026, tilt: 0.08 },
+      { x: -0.05, h: 0.2, r: 0.02, tilt: 0.4 },
+      { x: 0.05, h: 0.2, r: 0.02, tilt: -0.4 },
+    ];
+    for (const c of cowCfg) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(c.r, c.h, 6), darkMat);
+      m.position.set(c.x, cowBaseY + c.h / 2, cowBaseZ);
+      m.rotation.z = c.tilt;
+      this.lumoCowlick.add(m);
+    }
+    this.headMount.add(this.lumoCowlick);
+
+    // 2) 下巴灰白胡须（山羊胡）：3 根向下的浅色丝缕
+    const goBaseY = -0.21;
+    const goBaseZ = 0.35;
+    const goCfg = [
+      { x: 0, h: 0.18, r: 0.022, tilt: 0 },
+      { x: -0.04, h: 0.14, r: 0.018, tilt: 0.3 },
+      { x: 0.04, h: 0.14, r: 0.018, tilt: -0.3 },
+    ];
+    for (const g of goCfg) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(g.r, g.h, 6), lightMat);
+      m.position.set(g.x, goBaseY - g.h / 2, goBaseZ);
+      m.rotation.set(Math.PI, 0, g.tilt); // 尖端朝下
+      this.lumoGoatee.add(m);
+    }
+    this.headMount.add(this.lumoGoatee);
+
+    // 3) 黑色小卷尾毛球：每帧定位到尾巴末端
+    this.lumoTailBall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), darkMat);
+    this.lumoTailBall.visible = false;
+    this.scene.add(this.lumoTailBall);
+
+    // 默认隐藏，setCatSkin 时按皮肤开启
+    this.lumoCowlick.visible = false;
+    this.lumoGoatee.visible = false;
   }
 
   /**
@@ -1919,7 +1993,7 @@ export class KuroCatEngine3D {
     const isFox = contour.faceShape === 'fox';
     const isWide = contour.faceShape === 'wide';
     const isOval = contour.faceShape === 'oval';
-    // Lumo 狗：颈部收窄，让圆脑袋与身体形成明确分界（避免一整颗光滑胶囊）
+    // 布丁：颈部收窄，让圆脑袋与身体形成明确分界（避免一整颗光滑胶囊）
     const isLumo = skin.id === 'lumodog';
     const neckTuck = isLumo ? 0.78 : 1.0;
 
@@ -2394,6 +2468,10 @@ export class KuroCatEngine3D {
 
   public setCatSkin(skin: CatSkinConfig): void {
     this.currentSkin = skin;
+    this.isLumoDog = skin.id === 'lumodog';
+    this.lumoCowlick.visible = this.isLumoDog;
+    this.lumoGoatee.visible = this.isLumoDog;
+    if (!this.isLumoDog) this.lumoTailBall.visible = false;
     this.applyContourGeometry(skin);
     const p = resolveFurPalette3D(skin, this.renderStyle);
     this.currentPalette = p;
@@ -4093,9 +4171,11 @@ export class KuroCatEngine3D {
     const loose = this.tmpTailLoose;
     const tmpTail = this.tmpTailScratch;
     this.catRoot.updateMatrixWorld(false);
-    for (let i = 0; i < this.tailRestPts.length; i++) {
-      const w = i / (this.tailRestPts.length - 1);
-      const pt = this.tailCurve.points[i].lerpVectors(this.tailRestPts[i], this.tailSleepPts[i], this.sleepAmt);
+    const restArr = this.isLumoDog ? this.lumoTailRestPts : this.tailRestPts;
+    const sleepArr = this.isLumoDog ? this.lumoTailSleepPts : this.tailSleepPts;
+    for (let i = 0; i < restArr.length; i++) {
+      const w = i / (restArr.length - 1);
+      const pt = this.tailCurve.points[i].lerpVectors(restArr[i], sleepArr[i], this.sleepAmt);
       if (this.stretchAmt > 0.01) {
         tmpTail.copy(this.tailStretchPts[i]);
         tmpTail.x += Math.sin(t * 18) * 0.05 * w * this.stretchAmt;
@@ -4149,8 +4229,16 @@ export class KuroCatEngine3D {
     if (showTail) {
       this.tailLimb.update(
         (u, out) => this.tailCurve.getPoint(u, out),
-        (u) => mix(0.068, 0.044, u) * fluffyMul * (1 - 0.12 * Math.sin(u * Math.PI)),
+        this.isLumoDog
+          ? (u) => mix(0.085, 0.105, u) * (1 + 0.08 * Math.sin(u * Math.PI))
+          : (u) => mix(0.068, 0.044, u) * fluffyMul * (1 - 0.12 * Math.sin(u * Math.PI)),
       );
+    }
+
+    // 布丁黑色小卷尾：毛球定位到尾巴末端
+    if (this.isLumoDog) {
+      this.lumoTailBall.visible = showTail;
+      if (showTail) this.tailCurve.getPoint(1, this.lumoTailBall.position);
     }
 
     // 9) Sleek Unified KuroCat Arms + Cozy Tucked Idle Belly Paws + Scruff / Edge-Peek Grip / Groom / Stretch / Knead!

@@ -12,6 +12,7 @@ import {
 import { catAudio } from './audio';
 import { AgentCompanionController, type AgentCompanionEvent } from './agentCompanion';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+import { SkinTransitionPlayer, type TransitionStage } from './skinTransition';
 import {
   getKeyboardLayout,
   resolveKeyByVk,
@@ -171,6 +172,10 @@ let settings: AppSettings = {
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
+
+const transitionCanvas = document.getElementById('transition-canvas') as HTMLCanvasElement;
+const transitionPlayer = new SkinTransitionPlayer(transitionCanvas);
+let transitionBusy = false;
 
 const canvas = document.getElementById('pet-canvas') as HTMLCanvasElement;
 let canvas3d = document.getElementById('pet-canvas-3d') as HTMLCanvasElement;
@@ -822,6 +827,31 @@ async function confirmTailPicker(): Promise<void> {
   }
   closeTailPicker();
   syncMenuUI();
+}
+
+function computeStage(): TransitionStage {
+  const kb = engine.getKeyboardClientBounds();
+  const centerX = kb.left + kb.width / 2;
+  const groundY = Math.max(90, kb.top - 12);
+  const scale = Math.max(0.7, Math.min(1.35, kb.width / 320));
+  return { centerX, groundY, scale };
+}
+
+function startSkinTransition(from: CatSkinConfig, to: CatSkinConfig): void {
+  transitionBusy = true;
+  transitionCanvas.classList.add('active');
+  transitionPlayer.play({
+    from,
+    to,
+    stage: computeStage(),
+    onSwitch: () => {
+      void applySettingsPatch({ catBreed: to.id });
+    },
+    onDone: () => {
+      transitionCanvas.classList.remove('active');
+      transitionBusy = false;
+    },
+  });
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
@@ -1844,8 +1874,17 @@ async function bootstrap(): Promise<void> {
 
     const breedAttr = target.dataset.breed;
     if (breedAttr) {
-      void applySettingsPatch({ catBreed: breedAttr });
+      const fromCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+      const toCat = catList.find((c) => c.id === breedAttr);
       closeContextMenu();
+      if (!toCat || toCat.id === fromCat.id) {
+        return;
+      }
+      if (transitionBusy) {
+        void applySettingsPatch({ catBreed: breedAttr });
+        return;
+      }
+      startSkinTransition(fromCat, toCat);
       return;
     }
 

@@ -469,6 +469,9 @@ export class FurShaderSystem {
       // GPU body+head deformation uniforms (eliminates 4,745-vert CPU deformation + computeVertexNormals + PCIe upload every frame!)
       uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (x, z, squash, bellySwell)
       uHeadRot: { value: new THREE.Vector3(-0.04, 0, 0) }, // (pitch, yaw, roll) Euler YXZ
+      // 布丁长毛模式：丝缕毛发 + 灰白杂毛（0=其他皮肤，1=布丁）
+      uDogCoat: { value: 0 },
+      uGrizzle: { value: new THREE.Color('#8d8880') },
     };
   }
 
@@ -574,8 +577,8 @@ export class FurShaderSystem {
     `;
 
     const fragmentShader = `
-      uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner, uPawColor, uEarOuter, uEarTip, uArmColor, uTailBase, uTailTip;
-      uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
+      uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner, uPawColor, uEarOuter, uEarTip, uArmColor, uTailBase, uTailTip, uGrizzle;
+      uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes, uDogCoat;
       uniform int uSpotCount;
       uniform vec4 uSpotPos[${MAX_CUSTOM_SPOTS}];
       uniform vec4 uSpotCol[${MAX_CUSTOM_SPOTS}];
@@ -601,6 +604,31 @@ export class FurShaderSystem {
         float f = fract(x * n);
         float d = abs(f - 0.5);
         return 1.0 - smoothstep(fill * 0.5 - 0.03, fill * 0.5, d);
+      }
+
+      // --- 3D hash & value noise (长毛丝缕 / 灰白杂毛用) ---
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+      float hash11(float n) {
+        return fract(sin(n) * 43758.5453123);
+      }
+      float vnoise(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float n000 = hash31(i + vec3(0.0,0.0,0.0));
+        float n100 = hash31(i + vec3(1.0,0.0,0.0));
+        float n010 = hash31(i + vec3(0.0,1.0,0.0));
+        float n110 = hash31(i + vec3(1.0,1.0,0.0));
+        float n001 = hash31(i + vec3(0.0,0.0,1.0));
+        float n101 = hash31(i + vec3(1.0,0.0,1.0));
+        float n011 = hash31(i + vec3(0.0,1.0,1.0));
+        float n111 = hash31(i + vec3(1.0,1.0,1.0));
+        return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),
+                   mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);
       }
 
       void main() {
@@ -690,6 +718,34 @@ export class FurShaderSystem {
               blob3(p, vec3(0.56, 0.72, 0.06), 0.62) * (1.0 - bib * 0.85)
             );
           }
+        #endif
+
+        #if defined(CAT_BODY)
+        if (uDogCoat > 0.5) {
+          float headG = smoothstep(1.5, 1.95, vRest.y);
+          // 环绕角 + 噪声扰动，让毛缕自然弯曲而非笔直等宽
+          float ang = atan(vRest.x, vRest.z);
+          float bend = vnoise(vec3(vRest.y * 1.5, ang * 2.0, 1.0)) - 0.5;
+          float ang2 = ang + bend * 0.6;
+          // 细毛缕：沿 y 连续
+          float aN = ang2 * 26.0;
+          float ac = floor(aN);
+          float af = fract(aN);
+          float strand = mix(hash11(ac), hash11(ac + 1.0), smoothstep(0.0, 1.0, af));
+          float yMod = vnoise(vec3(hash11(ac) * 6.0, vRest.y * 2.0, 2.0));
+          float furLine = mix(strand, strand * 0.5 + yMod * 0.5, 0.4);
+          // 头顶弱化，避免极点放射汇聚
+          float strandAmt = 1.0 - headG * 0.7;
+          col *= mix(1.0, mix(0.84, 1.12, furLine), strandAmt);
+
+          // 2) 灰白杂毛：以“缕”为单位的浅色毛，头顶更密
+          float gz = hash11(floor(ang2 * 14.0) + 3.1);
+          float thresh = mix(0.9, 0.68, headG);
+          if (gz > thresh) {
+            float gAmt = smoothstep(thresh, 1.0, gz) * mix(0.45, 0.8, headG);
+            col = mix(col, uGrizzle, gAmt);
+          }
+        }
         #endif
 
         #ifdef EAR
@@ -870,6 +926,8 @@ export class FurShaderSystem {
   }
 
   public applyPalette(p: FurPalette3D, spots: CatSpot[] = []): void {
+    // 布丁启用长毛丝缕 + 灰白杂毛，其他皮肤保持原样
+    this.uniforms.uDogCoat.value = p.id === 'lumodog' ? 1 : 0;
     const setColor = (key: string, hex: string) => {
       (this.uniforms[key].value as THREE.Color).set(hex);
     };

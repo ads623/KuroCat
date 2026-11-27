@@ -546,7 +546,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "lumodog".to_string(),
-            name: "Lumo狗".to_string(),
+            name: "布丁".to_string(),
             emoji: Some("🐶".to_string()),
             builtin: true,
             fur_color: "#484441".to_string(),

@@ -38,6 +38,21 @@ html.win7-ulw-mode .tail-picker-bar {
   background: transparent;
 }
 
+#transition-canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  pointer-events: none;
+  z-index: 20;
+}
+#transition-canvas.active {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 #pet-canvas.hidden,
 #pet-canvas-3d.hidden,
 .menu-scale-row.hidden {

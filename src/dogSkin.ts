@@ -4,7 +4,7 @@ import type { CatSkinConfig } from './catSkins';
 // 黑灰身体 + 深色描边 + 黑色垂耳 + 棕褐眉斑脸颊 + 米白口鼻胡子 + 暖棕前爪 + 黑色圆眼 + 黑色圆鼻
 export const dogSkin: CatSkinConfig = {
   id: 'lumodog',
-  name: 'Lumo狗',
+  name: '布丁',
   emoji: '🐶',
   builtin: true,
 
