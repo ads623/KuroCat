@@ -1,6 +1,6 @@
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -691,7 +691,12 @@ async function bootstrap(): Promise<void> {
 
       const breedAttr = target.dataset.breed;
       if (breedAttr) {
-        void applySettingsPatch({ catBreed: breedAttr });
+        // 菜单窗口不渲染宠物：关闭菜单并通知主窗口播放对峙过渡动画
+        if (breedAttr !== settings.catBreed) {
+          const fromId = settings.catBreed;
+          closeMenu();
+          void emit('kuro-skin-switch', { fromId, toId: breedAttr });
+        }
         return;
       }
 

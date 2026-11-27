@@ -1336,6 +1336,19 @@ async function bootstrap(): Promise<void> {
     void openTailPicker();
   });
 
+  // 独立菜单窗口（menu.html / menuMain.ts）触发的皮肤切换：在主窗口播放对峙过渡动画
+  await listen<{ fromId: string; toId: string }>('kuro-skin-switch', (ev) => {
+    if (transitionBusy) return;
+    const payload = ev.payload ?? { fromId: settings.catBreed, toId: '' };
+    const fromCat =
+      catList.find((c) => c.id === payload.fromId) ??
+      catList.find((c) => c.id === settings.catBreed) ??
+      catList[0];
+    const toCat = catList.find((c) => c.id === payload.toId);
+    if (!toCat || !fromCat || toCat.id === fromCat.id) return;
+    startSkinTransition(fromCat, toCat);
+  });
+
   await listen<number>('kuro-scale-preview', (ev) => {
     if (typeof ev.payload === 'number' && Number.isFinite(ev.payload)) {
       engine.setRenderScale(Math.max(0.2, Math.min(1.5, ev.payload)));
