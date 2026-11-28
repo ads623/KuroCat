@@ -840,6 +840,9 @@ function computeStage(): TransitionStage {
 function startSkinTransition(from: CatSkinConfig, to: CatSkinConfig): void {
   transitionBusy = true;
   transitionCanvas.classList.add('active');
+  // 隐藏底层真实宠物，避免与 overlay 角色叠加（三角色叠在一起的问题）
+  const petEl = wants3DNow() ? canvas3d : canvas;
+  petEl.classList.add('hidden');
   transitionPlayer.play({
     from,
     to,
@@ -850,6 +853,14 @@ function startSkinTransition(from: CatSkinConfig, to: CatSkinConfig): void {
     onDone: () => {
       transitionCanvas.classList.remove('active');
       transitionBusy = false;
+      // 按当前渲染模式恢复正确的宠物 canvas
+      if (wants3DNow()) {
+        canvas.classList.add('hidden');
+        canvas3d.classList.remove('hidden');
+      } else {
+        canvas3d.classList.add('hidden');
+        canvas.classList.remove('hidden');
+      }
     },
   });
 }
